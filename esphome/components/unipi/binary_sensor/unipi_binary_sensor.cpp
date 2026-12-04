@@ -1,4 +1,5 @@
 #include "unipi_binary_sensor.h"
+#include "esphome/core/alloc_helpers.h"
 #include "esphome/core/log.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include <cstdio>
