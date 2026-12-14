@@ -1,4 +1,5 @@
 #include "unipi_switch.h"
+#include "esphome/core/alloc_helpers.h"
 #include "esphome/core/log.h"
 #include "esphome/components/switch/switch.h"
 #include <cstdio>
