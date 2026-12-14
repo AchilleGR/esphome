@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <span>
 
 #include "esphome/components/modbus_controller/modbus_controller.h"
 
@@ -51,6 +52,36 @@ TEST(OfflineRetryCadence, SurvivesCounterWraparound) {
     counter++;
   }
   EXPECT_EQ(due_count, 10);
+}
+
+// A 60-cycle window does not divide 65536. A long outage must not shorten the window at wrap.
+TEST(OfflineRetryCadence, ControllerKeepsFullWindowsAcrossCounterWraps) {
+  class ProbeHub : public modbus::ModbusClientHub {
+   public:
+    void discard_probe() {
+      this->clear_tx_queue_for_address(1);
+      this->sweep_();
+    }
+  } hub;
+  class ProbeInput : public SensorItem {
+   public:
+    void parse_and_publish(std::span<const uint8_t>) override {}
+  } input;
+  input.register_type = modbus::EntityType::COIL;
+  input.set_address(0);
+  ModbusController controller(&hub, 1);
+  controller.add_sensor_item(&input);
+  controller.setup();
+  controller.set_offline_skip_updates(59);
+  controller.set_online(false, 1, 0);
+
+  for (uint32_t tick = 1; tick <= 131072; ++tick) {
+    controller.update();
+    const bool due = tick % 60 == 0;
+    ASSERT_EQ(!hub.tx_buffer_empty(), due) << "tick=" << tick;
+    if (due)
+      hub.discard_probe();
+  }
 }
 
 }  // namespace esphome::modbus_controller::testing
